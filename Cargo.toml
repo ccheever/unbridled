@@ -10,6 +10,10 @@ repository = "https://github.com/ccheever/unbridled"
 name = "unbridled"
 path = "src/main.rs"
 
+[[bin]]
+name = "ub"
+path = "src/main.rs"
+
 [dependencies]
 exact-markdown = { git = "https://github.com/expo/exact3.git" }
 exact-plan = { git = "https://github.com/expo/exact3.git" }
