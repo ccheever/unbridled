@@ -1,0 +1,11 @@
+# Optional local checkout override for expo/exact3.
+# Copy to .cargo/config.toml to build against a sibling ../exact3 checkout.
+[patch."https://github.com/expo/exact3.git"]
+exact-markdown = { path = "../exact3/markdown" }
+exact-plan = { path = "../exact3/plan" }
+exact-terminal = { path = "../exact3/host/terminal" }
+contract = { path = "../exact3/contract/cli" }
+exact-core-link = { path = "../exact3/engine/core-link" }
+
+[patch.crates-io]
+taffy = { path = "../exact3/vendor/taffy" }

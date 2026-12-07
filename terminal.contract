@@ -1,0 +1,562 @@
+// unbridled — minimal FreeHand-inspired coding-agent TUI harness on expo/exact3.
+//
+// Inline mode prints settled `role="log"` entries once into terminal scrollback and
+// retires them synchronously via `exactSurface("terminal").printed` (zero timers).
+// Fullscreen mode keeps the transcript inside a scrolling container.
+
+shape Terminal
+  mode: string
+  images: string
+  colors: number
+  log: number
+  printed: string
+  seq: number
+
+shape Block
+  id: string
+  kind: string
+  lang: string
+  body: string
+
+shape Entry
+  id: string
+  kind: string
+  busy: bool
+  title: string
+  status: string
+  model: string
+  meta: string
+  blocks: Block[]
+
+shape ModelChoice
+  id: string
+  name: string
+  detail: string
+
+shape EffortChoice
+  id: string
+  label: string
+
+shape BtwState
+  active: bool
+  busy: bool
+  question: string
+  model: string
+  answer: string
+  error: string
+
+shape Session
+  model: string
+  effort: string
+  cwd: string
+  goal: string
+  busy: bool
+  phase: string
+  hasKey: bool
+  keySource: string
+  bashTimeout: number
+  showToolOutput: bool
+  contextSummary: string
+  costSummary: string
+  turns: number
+  retired: number
+  epoch: number
+  toast: string
+  entries: Entry[]
+  models: ModelChoice[]
+  efforts: EffortChoice[]
+  btw: BtwState
+  queued: string[]
+
+shape Cmd
+  name: string
+  help: string
+
+fn isCommand(s: string): bool = s.indexOf("/") == 0
+fn matching(cmds: Cmd[], draft: string): Cmd[] = cmds.filter(c => c.name.indexOf(draft.trim()) == 0)
+
+component Unbridled
+  resource terminal = exactSurface("terminal") as shape Terminal
+  state actionSeq = 0
+  state actionKind = ""
+  state actionArg1 = ""
+  state actionArg2 = ""
+  state draft = ""
+  state sel = 0
+  state modelFilter = ""
+  state keyDraft = ""
+  state goalDraft = ""
+  state btwDraft = ""
+
+  state commands = [
+    Cmd(name="/model", help="choose OpenRouter model (Ctrl+P)"),
+    Cmd(name="/effort", help="set reasoning effort (none..xhigh)"),
+    Cmd(name="/btw", help="forked side question (no context pollution)"),
+    Cmd(name="/usage", help="show token, cache, cost & OpenRouter usage"),
+    Cmd(name="/settings", help="configure OpenRouter API key & preferences"),
+    Cmd(name="/goal", help="set or clear persistent session goal"),
+    Cmd(name="/new", help="start a fresh session"),
+    Cmd(name="/help", help="show commands and shortcuts"),
+    Cmd(name="/quit", help="exit unbridled"),
+  ]
+
+  resource session = session(
+    terminal.mode,
+    terminal.printed,
+    terminal.seq,
+    actionSeq,
+    actionKind,
+    actionArg1,
+    actionArg2,
+    modelFilter
+  ) as shape Session
+
+  derive inline = terminal.mode != "fullscreen"
+  derive matches = isCommand(draft) and not draft.includes(" ") ? matching(commands, draft) : []
+
+  action dispatch(kind: string, a1: string, a2: string)
+    actionKind = kind
+    actionArg1 = a1
+    actionArg2 = a2
+    actionSeq = actionSeq + 1
+
+  action writeDraft(v: string)
+    draft = v
+    sel = 0
+
+  action completeSelected
+    match matches.at(sel)
+      case some(c)
+        draft = (c.name == "/btw" or c.name == "/goal") ? `${c.name} ` : c.name
+        sel = 0
+      case none
+        draft = draft
+
+  action onPromptKey(k: string)
+    if k == "Tab"
+      if matches.length > 0
+        completeSelected()
+      else
+        focus("prompt")
+    else
+      if k == "ArrowDown" and matches.length > 0
+        sel = (sel + 1) % matches.length
+      else
+        if k == "ArrowUp" and matches.length > 0
+          sel = (sel + matches.length - 1) % matches.length
+        else
+          if k == "Enter"
+            if matches.length > 0
+              match matches.at(sel)
+                case some(c)
+                  submitText(c.name)
+                case none
+                  submitDraft()
+            else
+              submitDraft()
+          else
+            if k == "Control+p"
+              openModels()
+            else
+              if k == "Control+o"
+                toggleToolOutput()
+              else
+                if k == "Escape"
+                  if session.busy
+                    interruptTurn()
+                  else
+                    if session.btw.active
+                      dismissBtw()
+                else
+                  if k == "Control+c"
+                    if session.busy
+                      interruptTurn()
+                    else
+                      if draft != ""
+                        draft = ""
+                        sel = 0
+                      else
+                        close()
+
+  action submitText(text: string)
+    if text != ""
+      if text == "/quit" or text == "/exit"
+        close()
+      else
+        if text == "/model"
+          draft = ""
+          modelFilter = ""
+          showModal("models")
+        else
+          if text == "/effort"
+            draft = ""
+            showModal("efforts")
+          else
+            if text == "/settings"
+              draft = ""
+              keyDraft = ""
+              showModal("settings")
+            else
+              if text == "/goal"
+                draft = ""
+                goalDraft = session.goal
+                showModal("goal")
+              else
+                if text == "/btw"
+                  draft = ""
+                  btwDraft = ""
+                  showModal("btw")
+                else
+                  draft = ""
+                  dispatch("submit", text, "")
+
+  action submitDraft
+    submitText(draft.trim())
+
+  action runCompletion(cmd: string)
+    submitText(cmd)
+
+  action openModels
+    modelFilter = ""
+    showModal("models")
+
+  action writeModelFilter(v: string)
+    modelFilter = v
+
+  action onModelFilterKey(k: string)
+    if k == "Enter"
+      useCustomModel()
+
+  action pickModel(id: string)
+    modelFilter = ""
+    close("models")
+    dispatch("setModel", id, "")
+
+  action useCustomModel
+    let slug = modelFilter.trim()
+    if slug != ""
+      modelFilter = ""
+      close("models")
+      dispatch("setModel", slug, "")
+
+  action openEfforts
+    showModal("efforts")
+
+  action pickEffort(level: string)
+    close("efforts")
+    dispatch("setEffort", level, "")
+
+  action openSettings
+    keyDraft = ""
+    showModal("settings")
+
+  action writeKey(v: string)
+    keyDraft = v
+
+  action dropKey
+    keyDraft = ""
+
+  action saveKey
+    let val = keyDraft.trim()
+    keyDraft = ""
+    dispatch("setKey", val, "")
+
+  action clearKey
+    keyDraft = ""
+    dispatch("setKey", "", "")
+
+  action setTimeout(secs: string)
+    dispatch("setTimeout", secs, "")
+
+  action toggleToolOutput
+    dispatch("toggleToolOutput", "", "")
+
+  action openGoal
+    goalDraft = session.goal
+    showModal("goal")
+
+  action writeGoal(v: string)
+    goalDraft = v
+
+  action onGoalKey(k: string)
+    if k == "Enter"
+      saveGoal()
+
+  action saveGoal
+    let g = goalDraft.trim()
+    close("goal")
+    dispatch("setGoal", g, "")
+
+  action clearGoal
+    goalDraft = ""
+    close("goal")
+    dispatch("setGoal", "", "")
+
+  action writeBtw(v: string)
+    btwDraft = v
+
+  action onBtwKey(k: string)
+    if k == "Enter"
+      submitBtwModal()
+
+  action submitBtwModal
+    let q = btwDraft.trim()
+    if q != ""
+      btwDraft = ""
+      close("btw")
+      dispatch("btw", q, "")
+
+  action dismissBtw
+    dispatch("dismissBtw", "", "")
+
+  action interruptTurn
+    if session.busy
+      dispatch("interrupt", "", "")
+
+  view
+    column width="100%" height=(inline ? "auto" : "100%")
+      // Transcript: inline retires settled entries into scrollback; fullscreen scrolls in place.
+      if inline
+        for epoch in [session.epoch] key=epoch
+          column role="log" testId="transcript" width="100%"
+            for e in session.entries key=e.id
+              column id=e.id aria-busy=e.busy testId=`entry-${e.id}` width="100%"
+                if e.kind == "banner"
+                  column border="thin solid light-dark(#b25f00, #d78700)" padding="0 1ch" width="100%"
+                    for b in e.blocks key=b.id
+                      text b.body markup="markdown" color="light-dark(#9a4f00, #ffaf5f)"
+                if e.kind == "user"
+                  row background-color="light-dark(#ebedf2, #262626)" padding="0 1ch" width="100%"
+                    text "› " white-space="pre" color="light-dark(#005faf, #87afff)" font-weight=700
+                    column flex=1
+                      for b in e.blocks key=b.id
+                        text b.body markup="markdown"
+                if e.kind == "assistant"
+                  row width="100%"
+                    text (e.busy ? "✻ " : "⏺ ") white-space="pre" color=(e.busy ? "light-dark(#b25f00, #d78700)" : "light-dark(#444444, #d0d0d0)")
+                    column flex=1
+                      if e.model != ""
+                        row gap="2ch"
+                          text e.model color="light-dark(#666670, #808080)" font-style="italic"
+                          if e.meta != ""
+                            text e.meta color="light-dark(#777780, #707070)"
+                      for b in e.blocks key=b.id
+                        if b.kind == "code"
+                          column padding="0 1ch" border-left="thin solid light-dark(#5f87af, #5f87af)" width="100%"
+                            if b.lang != ""
+                              text b.lang color="light-dark(#666670, #808080)"
+                            text b.body white-space="pre-wrap" color="light-dark(#6e4b1f, #d7af87)"
+                        if b.kind == "diff_add"
+                          text b.body white-space="pre" color="light-dark(#1a7f37, #5fd75f)"
+                        if b.kind == "diff_del"
+                          text b.body white-space="pre" color="light-dark(#cf222e, #ff5f5f)"
+                        if b.kind != "code" and b.kind != "diff_add" and b.kind != "diff_del"
+                          text b.body markup="markdown"
+                if e.kind == "tool"
+                  column width="100%"
+                    row width="100%" gap="1ch"
+                      text (e.status == "running" ? "⠋" : (e.status == "error" ? "✗" : "⏺")) white-space="pre" color=(e.status == "ok" ? "light-dark(#1a7f37, #5fd75f)" : (e.status == "error" ? "light-dark(#cf222e, #ff5f5f)" : "light-dark(#b25f00, #ffaf00)"))
+                      text e.title font-weight=700
+                      if e.meta != ""
+                        text e.meta color="light-dark(#666670, #808080)"
+                    if e.blocks.length > 0
+                      row width="100%"
+                        text "  ⎿  " white-space="pre" color="light-dark(#666670, #808080)"
+                        column flex=1
+                          for b in e.blocks key=b.id
+                            text b.body white-space="pre-wrap" color="light-dark(#44444c, #a8a8a8)"
+                if e.kind == "notice" or e.kind == "error"
+                  row width="100%"
+                    text (e.kind == "error" ? "✗ " : "· ") white-space="pre" color=(e.kind == "error" ? "light-dark(#cf222e, #ff5f5f)" : "light-dark(#555560, #8a8a8a)")
+                    column flex=1
+                      for b in e.blocks key=b.id
+                        if b.kind == "code"
+                          text b.body white-space="pre-wrap" color="light-dark(#6e4b1f, #d7af87)"
+                        if b.kind != "code"
+                          text b.body markup="markdown"
+      else
+        scroll flex=1 width="100%" testId="transcript-scroll"
+          for epoch in [session.epoch] key=epoch
+            column role="log" testId="transcript" width="100%"
+              for e in session.entries key=e.id
+                column id=e.id aria-busy=e.busy testId=`entry-${e.id}` width="100%"
+                  if e.kind == "banner"
+                    column border="thin solid light-dark(#b25f00, #d78700)" padding="0 1ch" width="100%"
+                      for b in e.blocks key=b.id
+                        text b.body markup="markdown" color="light-dark(#9a4f00, #ffaf5f)"
+                  if e.kind == "user"
+                    row background-color="light-dark(#ebedf2, #262626)" padding="0 1ch" width="100%"
+                      text "› " white-space="pre" color="light-dark(#005faf, #87afff)" font-weight=700
+                      column flex=1
+                        for b in e.blocks key=b.id
+                          text b.body markup="markdown"
+                  if e.kind == "assistant"
+                    row width="100%"
+                      text (e.busy ? "✻ " : "⏺ ") white-space="pre" color=(e.busy ? "light-dark(#b25f00, #d78700)" : "light-dark(#444444, #d0d0d0)")
+                      column flex=1
+                        if e.model != ""
+                          text e.model color="light-dark(#666670, #808080)" font-style="italic"
+                        for b in e.blocks key=b.id
+                          if b.kind == "code"
+                            column padding="0 1ch" border-left="thin solid light-dark(#5f87af, #5f87af)" width="100%"
+                              text b.body white-space="pre-wrap" color="light-dark(#6e4b1f, #d7af87)"
+                          if b.kind != "code"
+                            text b.body markup="markdown"
+                  if e.kind == "tool"
+                    column width="100%"
+                      row width="100%" gap="1ch"
+                        text (e.status == "running" ? "⠋" : (e.status == "error" ? "✗" : "⏺")) white-space="pre" color=(e.status == "ok" ? "light-dark(#1a7f37, #5fd75f)" : (e.status == "error" ? "light-dark(#cf222e, #ff5f5f)" : "light-dark(#b25f00, #ffaf00)"))
+                        text e.title font-weight=700
+                      for b in e.blocks key=b.id
+                        text b.body white-space="pre-wrap" color="light-dark(#44444c, #a8a8a8)"
+                  if e.kind == "notice" or e.kind == "error"
+                    for b in e.blocks key=b.id
+                      text b.body markup="markdown"
+
+      // Live tail redrawn below settled scrollback
+      column testId="live" width="100%"
+        // Pinned persistent session goal
+        if session.goal != ""
+          row width="100%" padding="0 1ch" background-color="light-dark(#eef4ea, #1c2a1e)" justify-content="space-between" testId="goal-bar"
+            button appearance="none" press=openGoal flex=1
+              text `◎ Goal: ${session.goal}` color="light-dark(#1a7f37, #5fd75f)" font-weight=700
+            button appearance="none" press=clearGoal padding="0 1ch" testId="btn-clear-goal"
+              text "[clear]" color="light-dark(#555560, #808080)"
+
+        // Ephemeral forked /btw side panel (never pollutes transcript.json)
+        if session.btw.active
+          column border="thin solid light-dark(#6f42c1, #af87ff)" padding="0 1ch" width="100%" background-color="light-dark(#f5f0ff, #1e1a28)" testId="btw-panel"
+            row width="100%" justify-content="space-between"
+              text `↪ /btw: ${session.btw.question}` font-weight=700 color="light-dark(#6f42c1, #d7afff)"
+              button appearance="none" press=dismissBtw testId="btn-dismiss-btw"
+                text (session.btw.busy ? "[cancel]" : "[dismiss]") color="light-dark(#666670, #9090a0)"
+            text `forked read-only (${session.btw.model}) · not in transcript` color="light-dark(#666670, #808090)" font-style="italic"
+            if session.btw.error != ""
+              text `✗ ${session.btw.error}` color="light-dark(#cf222e, #ff5f5f)"
+            if session.btw.answer != ""
+              text session.btw.answer markup="markdown"
+            if session.btw.busy and session.btw.answer == ""
+              text "✻ thinking…" color="light-dark(#6f42c1, #af87ff)"
+
+        if session.busy
+          row width="100%" padding="0 1ch"
+            text `✻ ${session.phase}…` font-weight=700 color="light-dark(#b25f00, #d78700)"
+            button press=interruptTurn aria-keyshortcuts="Escape" appearance="none" padding="0 1ch" testId="btn-interrupt"
+              text "(esc to interrupt · /btw still works)" color="light-dark(#666670, #8a8a8a)"
+
+        if matches.length > 0
+          column testId="completions" width="100%"
+            for c, i in matches key=c.name
+              button press=runCompletion(c.name) appearance="none" width="100%" padding="0 1ch" background-color=(i == sel ? "light-dark(#dde8ff, #303050)" : "transparent") testId=`complete-${c.name}`
+                row gap="1ch" width="100%"
+                  text (i == sel ? `▸ ${c.name}` : `  ${c.name}`) white-space="pre" color="light-dark(#005faf, #87afff)" font-weight=700
+                  text c.help color="light-dark(#555560, #8a8a8a)" flex=1
+
+        if session.queued.length > 0
+          column padding="0 1ch" testId="queued"
+            for q, i in session.queued key=i
+              text `⏵ queued: ${q}` color="light-dark(#555560, #8a8a8a)"
+
+        // Prompt input row (always enabled so /btw and follow-up queuing work while busy)
+        row border="thin solid light-dark(#9898a8, #585858)" padding="0 1ch" width="100%"
+          text "› " white-space="pre" color="light-dark(#005faf, #87afff)" font-weight=700
+          input id="prompt" value=draft input=writeDraft keydown=onPromptKey aria-label="Prompt" placeholder="Ask anything, /btw <q>, or / for commands" flex=1 testId="prompt"
+          button press=submitDraft appearance="none" padding="0 1ch" testId="btn-send"
+            text "Send" color="light-dark(#005faf, #87afff)"
+
+        // Status footer
+        row padding="0 1ch" gap="2ch" width="100%" justify-content="space-between"
+          row gap="2ch"
+            button appearance="none" press=openModels aria-keyshortcuts="Control+p" testId="model-button"
+              text session.model color="light-dark(#005faf, #87afff)"
+            button appearance="none" press=openEfforts testId="effort-button"
+              text `effort:${session.effort}` color="light-dark(#6f42c1, #af87ff)"
+            if not session.hasKey
+              button appearance="none" press=openSettings testId="nokey-button"
+                text "[set OpenRouter key]" color="light-dark(#cf222e, #ff5f5f)"
+          row gap="2ch"
+            text `ctx ${session.contextSummary} · ${session.costSummary}` color="light-dark(#555560, #808080)"
+
+        if session.toast != ""
+          text session.toast color="light-dark(#1a7f37, #5fd75f)" padding="0 1ch" testId="toast"
+
+      // /model modal (OpenRouter catalog + custom slug filter)
+      dialog id="models" width="76ch" height="14lh" border="thin solid light-dark(#005faf, #87afff)" padding="0 1ch" background-color="light-dark(#f4f4f8, #1c1c1c)" testId="model-dialog"
+        column width="100%" height="100%"
+          text "Choose OpenRouter model" font-weight=700 color="light-dark(#005faf, #87afff)"
+          row gap="1ch" width="100%"
+            text "filter › " white-space="pre" color="light-dark(#555560, #808080)"
+            input value=modelFilter input=writeModelFilter keydown=onModelFilterKey aria-label="Filter models" placeholder="filter or type any provider/model slug + Enter" flex=1 testId="model-filter"
+            button appearance="none" press=useCustomModel testId="model-use-custom"
+              text "[Use]" color="light-dark(#005faf, #87afff)"
+          scroll flex=1 width="100%" testId="model-list"
+            column width="100%"
+              for m in session.models key=m.id
+                button press=pickModel(m.id) appearance="none" width="100%" testId=`model-${m.id}`
+                  row gap="1ch" width="100%"
+                    text (m.id == session.model ? "●" : "○") color="light-dark(#005faf, #87afff)"
+                    text m.id flex=1
+                    text m.detail color="light-dark(#555560, #808080)"
+
+      // /effort modal
+      dialog id="efforts" width="54ch" height="10lh" border="thin solid light-dark(#6f42c1, #af87ff)" padding="0 1ch" background-color="light-dark(#f4f4f8, #1c1c1c)" testId="effort-dialog"
+        column width="100%" height="100%"
+          text "Reasoning effort" font-weight=700 color="light-dark(#6f42c1, #af87ff)"
+          text "Sent as OpenRouter reasoning.effort · Esc to close" color="light-dark(#555560, #808080)"
+          column width="100%"
+            for ef in session.efforts key=ef.id
+              button press=pickEffort(ef.id) appearance="none" width="100%" testId=`effort-${ef.id}`
+                row gap="1ch" width="100%"
+                  text (ef.id == session.effort ? "●" : "○") color="light-dark(#6f42c1, #af87ff)"
+                  text ef.label flex=1
+
+      // /settings modal (OpenRouter API key + bash timeout + tool output toggle)
+      dialog id="settings" cancel=dropKey width="72ch" height="13lh" border="thin solid light-dark(#1a7f37, #5fd75f)" padding="0 1ch" background-color="light-dark(#f4f4f8, #1c1c1c)" testId="settings-dialog"
+        column width="100%" height="100%" gap="1lh"
+          text "Settings (OpenRouter only)" font-weight=700 color="light-dark(#1a7f37, #5fd75f)"
+          text `OpenRouter API key: ${session.keySource} (saved 0600, never enters transcript)` color="light-dark(#555560, #808080)"
+          row gap="1ch" width="100%"
+            text "key › " white-space="pre" color="light-dark(#1a7f37, #5fd75f)"
+            input type="password" value=keyDraft input=writeKey aria-label="OpenRouter API key" placeholder="sk-or-v1-..." flex=1 testId="settings-key-input"
+            button press=saveKey appearance="none" padding="0 1ch" testId="settings-key-save"
+              text "[Save]" color="light-dark(#1a7f37, #5fd75f)"
+            button press=clearKey appearance="none" padding="0 1ch" testId="settings-key-clear"
+              text "[Clear]" color="light-dark(#cf222e, #ff5f5f)"
+          row gap="2ch" width="100%"
+            text "bash timeout:" color="light-dark(#555560, #808080)"
+            button appearance="none" press=setTimeout("30") testId="timeout-30"
+              text (session.bashTimeout == 30 ? "● 30s" : "○ 30s")
+            button appearance="none" press=setTimeout("120") testId="timeout-120"
+              text (session.bashTimeout == 120 ? "● 120s" : "○ 120s")
+            button appearance="none" press=setTimeout("300") testId="timeout-300"
+              text (session.bashTimeout == 300 ? "● 300s" : "○ 300s")
+            button appearance="none" press=setTimeout("600") testId="timeout-600"
+              text (session.bashTimeout == 600 ? "● 600s" : "○ 600s")
+          row gap="2ch" width="100%"
+            text "tool output:" color="light-dark(#555560, #808080)"
+            button appearance="none" press=toggleToolOutput testId="settings-toggle-output"
+              text (session.showToolOutput ? "● Full output (Ctrl+O)" : "○ Compact preview (Ctrl+O)")
+
+      // /goal modal
+      dialog id="goal" width="70ch" height="8lh" border="thin solid light-dark(#1a7f37, #5fd75f)" padding="0 1ch" background-color="light-dark(#f4f4f8, #1c1c1c)" testId="goal-dialog"
+        column width="100%" height="100%" gap="1lh"
+          text "Persistent session goal" font-weight=700 color="light-dark(#1a7f37, #5fd75f)"
+          text "Pinned above the prompt and injected into every turn (survives transcript edits)." color="light-dark(#555560, #808080)"
+          row gap="1ch" width="100%"
+            text "goal › " white-space="pre" color="light-dark(#1a7f37, #5fd75f)"
+            input value=goalDraft input=writeGoal keydown=onGoalKey aria-label="Session goal" placeholder="e.g. Ship passing tests with zero warnings" flex=1 testId="goal-input"
+            button press=saveGoal appearance="none" padding="0 1ch" testId="goal-save"
+              text "[Save]" color="light-dark(#1a7f37, #5fd75f)"
+            button press=clearGoal appearance="none" padding="0 1ch" testId="goal-clear"
+              text "[Clear]" color="light-dark(#cf222e, #ff5f5f)"
+
+      // /btw modal (for invoking /btw with no inline args)
+      dialog id="btw" width="70ch" height="8lh" border="thin solid light-dark(#6f42c1, #af87ff)" padding="0 1ch" background-color="light-dark(#f4f4f8, #1c1c1c)" testId="btw-dialog"
+        column width="100%" height="100%" gap="1lh"
+          text "Forked /btw side question" font-weight=700 color="light-dark(#6f42c1, #af87ff)"
+          text "Runs concurrently on a snapshot of the conversation without polluting transcript.json." color="light-dark(#555560, #808080)"
+          row gap="1ch" width="100%"
+            text "/btw › " white-space="pre" color="light-dark(#6f42c1, #af87ff)"
+            input value=btwDraft input=writeBtw keydown=onBtwKey aria-label="Side question" placeholder="Ask a quick question..." flex=1 testId="btw-input"
+            button press=submitBtwModal appearance="none" padding="0 1ch" testId="btw-send"
+              text "[Ask]" color="light-dark(#6f42c1, #af87ff)"
