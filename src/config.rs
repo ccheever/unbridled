@@ -1,6 +1,6 @@
 //! Persistent configuration and `0600` OpenRouter API key storage.
 //!
-//! Layout under `$HOME/.config/unbridled`:
+//! Layout under `$HOME/.config/w2w2`:
 //! - `keys` (`OPENROUTER_API_KEY=...`, mode `0600`; env var takes precedence)
 //! - `config.json` (default model, reasoning effort, bash timeout, display preferences)
 
@@ -17,10 +17,10 @@ pub const DEFAULT_EFFORT: &str = "medium";
 pub const DEFAULT_BASH_TIMEOUT_S: u64 = 120;
 pub const DEFAULT_MAX_TOOL_OUTPUT_BYTES: usize = 32_768;
 
-/// Default config directory: `$HOME/.config/unbridled`.
+/// Default config directory: `$HOME/.config/w2w2`.
 pub fn default_config_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").filter(|h| !h.is_empty())?;
-    Some(Path::new(&home).join(".config").join("unbridled"))
+    Some(Path::new(&home).join(".config").join("w2w2"))
 }
 
 /// Supported OpenRouter `reasoning.effort` values.
@@ -209,7 +209,7 @@ impl Keys {
         } else if self.from_env {
             "OPENROUTER_API_KEY env"
         } else {
-            "~/.config/unbridled/keys (0600)"
+            "~/.config/w2w2/keys (0600)"
         }
     }
 

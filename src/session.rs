@@ -245,7 +245,7 @@ pub fn build_system_prompt(
     let arch = std::env::consts::ARCH;
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/bash".into());
     let mut prompt = format!(
-        "You are a coding agent running inside unbridled, a minimal FreeHand-inspired harness: one loop sends this conversation to you, runs the tools you call, and appends their results. Nothing else is decided for you — how you plan, organize, build helper scripts, and manage context is up to you.\n\
+        "You are a coding agent running inside w2w2, a minimal FreeHand-inspired harness: one loop sends this conversation to you, runs the tools you call, and appends their results. Nothing else is decided for you — how you plan, organize, build helper scripts, and manage context is up to you.\n\
 \n\
 Tool: bash (runs `bash -lc` in `{cwd}`, default timeout {bash_timeout_s}s; for background jobs use `nohup CMD > LOG 2>&1 &` and read LOG later).\n\
 \n\

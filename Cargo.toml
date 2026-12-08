@@ -1,17 +1,13 @@
 [package]
-name = "unbridled"
+name = "w2w2"
 version = "0.1.0"
 edition = "2021"
 description = "Minimal FreeHand-inspired agent TUI harness built with expo/exact3 and OpenRouter"
 license = "MIT"
-repository = "https://github.com/ccheever/unbridled"
+repository = "https://github.com/ccheever/w2w2"
 
 [[bin]]
-name = "unbridled"
-path = "src/main.rs"
-
-[[bin]]
-name = "ub"
+name = "w2w2"
 path = "src/main.rs"
 
 [dependencies]

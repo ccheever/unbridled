@@ -1,23 +1,23 @@
-//! `unbridled` CLI entrypoint — interactive `exact3` TUI or headless `-p` mode.
+//! `w2w2` CLI entrypoint — interactive `exact3` TUI or headless `-p` mode.
 
 use exact_terminal::Mode;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
-use unbridled::agent::{run_agent_turn, EventBus, TurnContext};
-use unbridled::config::{default_config_dir, Effort, Keys, Settings};
-use unbridled::openrouter::OpenRouterClient;
-use unbridled::session::{SessionStats, TranscriptStore};
-use unbridled::{terminal_links, Options, UnbridledData};
+use w2w2::agent::{run_agent_turn, EventBus, TurnContext};
+use w2w2::config::{default_config_dir, Effort, Keys, Settings};
+use w2w2::openrouter::OpenRouterClient;
+use w2w2::session::{SessionStats, TranscriptStore};
+use w2w2::{terminal_links, Options, W2w2Data};
 
 const PLAN_BYTES: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/terminal.plan"));
 
 fn print_help() {
     println!(
-        "unbridled — minimal FreeHand-inspired coding-agent harness on expo/exact3\n\
+        "w2w2 — minimal FreeHand-inspired coding-agent harness on expo/exact3\n\
 \n\
 USAGE:\n\
-  unbridled [OPTIONS]\n\
+  w2w2 [OPTIONS]\n\
 \n\
 OPTIONS:\n\
   -f, --fullscreen        Run in alternate-screen fullscreen mode (default: inline scrollback)\n\
@@ -76,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         None => std::env::current_dir()?,
     };
 
-    // Headless one-shot mode (`unbridled -p "..."`)
+    // Headless one-shot mode (`w2w2 -p "..."`)
     if let Some(prompt) = headless_prompt {
         let config_dir = default_config_dir();
         let mut settings = Settings::load(config_dir.as_deref());
@@ -89,7 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let keys = Keys::load(config_dir.clone(), true);
         let api_key = keys
             .openrouter()
-            .ok_or("OPENROUTER_API_KEY not set (run interactive `unbridled` and `/settings`, or export OPENROUTER_API_KEY)")?
+            .ok_or("OPENROUTER_API_KEY not set (run interactive `w2w2` and `/settings`, or export OPENROUTER_API_KEY)")?
             .to_string();
         let mut store = TranscriptStore::new(config_dir.as_deref());
         store.push_user(&prompt);
@@ -143,7 +143,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut host = terminal_links::boot(
         plan,
         "/",
-        UnbridledData::new(opts),
+        W2w2Data::new(opts),
         (),
         mode,
         cols,

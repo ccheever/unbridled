@@ -1,4 +1,4 @@
-# unbridled
+# w2w2
 
 A minimal [FreeHand](https://github.com/microsoft/FreeHand)-inspired coding-agent TUI harness built on [`expo/exact3`](https://github.com/expo/exact3)'s terminal host (`exact-terminal` + `.contract`) and OpenRouter.
 
@@ -7,8 +7,8 @@ A minimal [FreeHand](https://github.com/microsoft/FreeHand)-inspired coding-agen
 Leave the decisions to the model:
 - One concise runtime prompt (~200 words).
 - One tool: `bash` (`bash -lc` in your working directory, process-group timeout & cancellation, detached jobs via `nohup`).
-- Model-owned context: `transcript.json` is written after every turn; if the model edits it on disk (to compact, trim, reorganize, or add an `image_url` part), `unbridled` reloads the edited version before the next API call.
-- OpenRouter-only: one API key (`OPENROUTER_API_KEY` or saved `0600` under `~/.config/unbridled/keys`), live model catalog (`/api/v1/models`), unified `reasoning.effort`, and real cost/token telemetry.
+- Model-owned context: `transcript.json` is written after every turn; if the model edits it on disk (to compact, trim, reorganize, or add an `image_url` part), `w2w2` reloads the edited version before the next API call.
+- OpenRouter-only: one API key (`OPENROUTER_API_KEY` or saved `0600` under `~/.config/w2w2/keys`), live model catalog (`/api/v1/models`), unified `reasoning.effort`, and real cost/token telemetry.
 
 ## Slash Commands
 
@@ -39,11 +39,11 @@ cargo run --release
 ```
 
 CLI options:
-- `unbridled --fullscreen` (`-f`) — alternate-screen fullscreen mode (default is inline scrollback)
-- `unbridled --model <provider/model>` (`-m`) — override model
-- `unbridled --effort <level>` (`-e`) — override reasoning effort
-- `unbridled --goal "<objective>"` (`-g`) — set initial persistent goal
-- `unbridled -p "<prompt>"` — headless one-shot mode
+- `w2w2 --fullscreen` (`-f`) — alternate-screen fullscreen mode (default is inline scrollback)
+- `w2w2 --model <provider/model>` (`-m`) — override model
+- `w2w2 --effort <level>` (`-e`) — override reasoning effort
+- `w2w2 --goal "<objective>"` (`-g`) — set initial persistent goal
+- `w2w2 -p "<prompt>"` — headless one-shot mode
 
 ## Tests
 

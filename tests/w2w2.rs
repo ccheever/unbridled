@@ -1,4 +1,4 @@
-//! End-to-end `vt100` and unit test suite for `unbridled`:
+//! End-to-end `vt100` and unit test suite for `w2w2`:
 //! - Inline scrollback boot & retirement
 //! - Slash commands: /model, /effort, /btw, /usage, /settings, /goal, /new, /help
 //! - FreeHand core loop: real `bash` tool execution + model-editable `transcript.json`
@@ -14,15 +14,15 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
-use unbridled::openrouter::{
+use w2w2::openrouter::{
     parse_sse_stream, ChatCompletion, ChatRequest, KeyUsageInfo, LlmBackend, ModelInfo,
     StreamDelta, ToolCall, Usage,
 };
-use unbridled::{terminal_contract_path, terminal_links, Options, UnbridledData};
+use w2w2::{terminal_contract_path, terminal_links, Options, W2w2Data};
 
 fn temp_dir(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!(
-        "unbridled-test-{name}-{}-{}",
+        "w2w2-test-{name}-{}-{}",
         std::process::id(),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -33,7 +33,7 @@ fn temp_dir(name: &str) -> PathBuf {
     dir
 }
 
-fn submit_prompt(host: &mut terminal_links::TerminalHost<UnbridledData, ()>, text: &str) {
+fn submit_prompt(host: &mut terminal_links::TerminalHost<W2w2Data, ()>, text: &str) {
     let prompt = host
         .find_by_test_id("prompt")
         .expect("prompt input mounted");
@@ -44,7 +44,7 @@ fn submit_prompt(host: &mut terminal_links::TerminalHost<UnbridledData, ()>, tex
 }
 
 fn pump_until(
-    host: &mut terminal_links::TerminalHost<UnbridledData, ()>,
+    host: &mut terminal_links::TerminalHost<W2w2Data, ()>,
     vt: &mut Vt,
     timeout: Duration,
     mut pred: impl FnMut(&Vt) -> bool,
@@ -246,13 +246,13 @@ fn slash_commands_settings_goal_model_effort_and_usage() {
 
     let plan = contract::compile_path_terminal(&terminal_contract_path())
         .expect("compile terminal.contract");
-    let data = UnbridledData::new(opts);
+    let data = W2w2Data::new(opts);
     let mut host = terminal_links::boot(plan, "/", data.clone(), (), Mode::Inline, 100, 24)
-        .expect("boot unbridled");
+        .expect("boot w2w2");
     let mut vt = Vt::new(&host);
     vt.render(&mut host);
 
-    assert!(vt.text(true).contains("unbridled"), "banner rendered");
+    assert!(vt.text(true).contains("w2w2"), "banner rendered");
     assert!(data.retired_count() >= 1, "banner retired into scrollback");
 
     // 1. /settings: save OpenRouter key (0600) and verify secret never leaks to screen.
@@ -325,16 +325,16 @@ fn slash_commands_settings_goal_model_effort_and_usage() {
 #[test]
 fn freehand_bash_loop_and_model_editable_transcript() {
     let dir = temp_dir("bash-edit");
-    unbridled::config::write_key_line(&dir, "OPENROUTER_API_KEY", "sk-or-v1-testkey999").unwrap();
+    w2w2::config::write_key_line(&dir, "OPENROUTER_API_KEY", "sk-or-v1-testkey999").unwrap();
     let backend = ScriptedBackend::new("bash_and_edit_transcript");
     let mut opts = Options::offline(Some(dir.clone()), dir.clone(), backend.clone());
     opts.goal = "Always verify bash output".into();
 
     let plan = contract::compile_path_terminal(&terminal_contract_path())
         .expect("compile terminal.contract");
-    let data = UnbridledData::new(opts);
+    let data = W2w2Data::new(opts);
     let mut host = terminal_links::boot(plan, "/", data.clone(), (), Mode::Inline, 100, 24)
-        .expect("boot unbridled");
+        .expect("boot w2w2");
     let mut vt = Vt::new(&host);
     vt.render(&mut host);
 
@@ -371,7 +371,7 @@ fn freehand_bash_loop_and_model_editable_transcript() {
 #[test]
 fn concurrent_forked_btw_does_not_interrupt_or_pollute_transcript() {
     let dir = temp_dir("btw");
-    unbridled::config::write_key_line(&dir, "OPENROUTER_API_KEY", "sk-or-v1-testkey999").unwrap();
+    w2w2::config::write_key_line(&dir, "OPENROUTER_API_KEY", "sk-or-v1-testkey999").unwrap();
     let gate = Arc::new((Mutex::new(false), Condvar::new()));
     let backend = ScriptedBackend::with_gate("gated_main_turn", gate.clone());
     let mut opts = Options::offline(Some(dir.clone()), dir.clone(), backend.clone());
@@ -379,9 +379,9 @@ fn concurrent_forked_btw_does_not_interrupt_or_pollute_transcript() {
 
     let plan = contract::compile_path_terminal(&terminal_contract_path())
         .expect("compile terminal.contract");
-    let data = UnbridledData::new(opts);
+    let data = W2w2Data::new(opts);
     let mut host = terminal_links::boot(plan, "/", data.clone(), (), Mode::Inline, 100, 24)
-        .expect("boot unbridled");
+        .expect("boot w2w2");
     let mut vt = Vt::new(&host);
     vt.render(&mut host);
 

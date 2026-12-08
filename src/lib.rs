@@ -1,4 +1,4 @@
-//! `unbridled` — minimal FreeHand-inspired coding-agent TUI harness on `expo/exact3`
+//! `w2w2` — minimal FreeHand-inspired coding-agent TUI harness on `expo/exact3`
 //! using OpenRouter API keys.
 
 pub mod agent;
@@ -224,7 +224,7 @@ impl AppState {
             "no OpenRouter key — run `/settings` or set `OPENROUTER_API_KEY`"
         };
         let body = format!(
-            "**unbridled** · `{}` · effort `{}` · `{}` · {}",
+            "**w2w2** · `{}` · effort `{}` · `{}` · {}",
             self.settings.model,
             self.settings.effort,
             self.cwd.display(),
@@ -609,7 +609,7 @@ impl AppState {
             }
             "new" | "clear" => self.reset_session(),
             "help" => {
-                let md = "**unbridled commands**\n\n\
+                let md = "**w2w2 commands**\n\n\
 - `/model [slug]` — choose OpenRouter model (`Ctrl+P`)\n\
 - `/effort [level]` — set reasoning effort (`none`, `minimal`, `low`, `medium`, `high`, `xhigh`)\n\
 - `/btw <question>` — ask a forked side question without interrupting or polluting `transcript.json`\n\
@@ -995,12 +995,12 @@ impl AppState {
 
 /// Thread-safe handle implementing `exact_terminal::CallHandler`.
 #[derive(Clone)]
-pub struct UnbridledData {
+pub struct W2w2Data {
     inner: Arc<Mutex<AppState>>,
     bus: EventBus,
 }
 
-impl UnbridledData {
+impl W2w2Data {
     pub fn new(opts: Options) -> Self {
         let state = AppState::new(opts);
         let bus = state.bus.clone();
@@ -1065,7 +1065,7 @@ impl UnbridledData {
     }
 }
 
-impl CallHandler for UnbridledData {
+impl CallHandler for W2w2Data {
     fn call(&mut self, source: &str, args: &[Value]) -> Result<Value, String> {
         if source != "session" {
             return Err(format!("unknown call `{source}`"));
@@ -1142,6 +1142,12 @@ pub fn markdown_to_blocks(md: &str) -> Vec<Block> {
             }
             Segment::Embed { caption, embed } => {
                 push("text", "", &format!("[embed: {caption} ({})]", embed.url));
+            }
+            Segment::Fence { lang, body, .. } => {
+                push("code", lang, body.trim_end_matches('\n'));
+            }
+            Segment::Widget { kind, body, .. } => {
+                push("code", kind, body.trim_end_matches('\n'));
             }
             Segment::Text(raw) => {
                 let mut text_buf = String::new();

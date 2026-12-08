@@ -1,4 +1,4 @@
-// unbridled — minimal FreeHand-inspired coding-agent TUI harness on expo/exact3.
+// w2w2 — minimal FreeHand-inspired coding-agent TUI harness on expo/exact3.
 //
 // Inline mode prints settled `role="log"` entries once into terminal scrollback and
 // retires them synchronously via `exactSurface("terminal").printed` (zero timers).
@@ -75,7 +75,7 @@ shape Cmd
 fn isCommand(s: string): bool = s.indexOf("/") == 0
 fn matching(cmds: Cmd[], draft: string): Cmd[] = cmds.filter(c => c.name.indexOf(draft.trim()) == 0)
 
-component Unbridled
+component W2w2
   resource terminal = exactSurface("terminal") as shape Terminal
   state actionSeq = 0
   state actionKind = ""
@@ -97,7 +97,7 @@ component Unbridled
     Cmd(name="/goal", help="set or clear persistent session goal"),
     Cmd(name="/new", help="start a fresh session"),
     Cmd(name="/help", help="show commands and shortcuts"),
-    Cmd(name="/quit", help="exit unbridled"),
+    Cmd(name="/quit", help="exit w2w2"),
   ]
 
   resource session = session(

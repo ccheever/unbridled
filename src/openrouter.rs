@@ -241,8 +241,8 @@ impl LlmBackend for OpenRouterClient {
             .post(&url)
             .set("Authorization", &format!("Bearer {}", req.api_key))
             .set("Content-Type", "application/json")
-            .set("HTTP-Referer", "https://github.com/ccheever/unbridled")
-            .set("X-Title", "unbridled")
+            .set("HTTP-Referer", "https://github.com/ccheever/w2w2")
+            .set("X-Title", "w2w2")
             .send_json(body)
             .map_err(format_ureq_error)?;
 
@@ -255,8 +255,8 @@ impl LlmBackend for OpenRouterClient {
         let agent = self.agent(Duration::from_secs(20));
         let mut req = agent
             .get(&url)
-            .set("HTTP-Referer", "https://github.com/ccheever/unbridled")
-            .set("X-Title", "unbridled");
+            .set("HTTP-Referer", "https://github.com/ccheever/w2w2")
+            .set("X-Title", "w2w2");
         if let Some(key) = api_key.filter(|k| !k.is_empty()) {
             req = req.set("Authorization", &format!("Bearer {key}"));
         }
@@ -306,8 +306,8 @@ impl LlmBackend for OpenRouterClient {
         let resp = agent
             .get(&url)
             .set("Authorization", &format!("Bearer {api_key}"))
-            .set("HTTP-Referer", "https://github.com/ccheever/unbridled")
-            .set("X-Title", "unbridled")
+            .set("HTTP-Referer", "https://github.com/ccheever/w2w2")
+            .set("X-Title", "w2w2")
             .call()
             .map_err(format_ureq_error)?;
         let root: Value = resp
